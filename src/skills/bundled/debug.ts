@@ -89,13 +89,34 @@ Remember that settings are in:
 * project - ${getSettingsFilePathForSource('projectSettings')}
 * local - ${getSettingsFilePathForSource('localSettings')}
 
+## MANDATORY Workflow Rules (when /debug produces a code change)
+
+These rules are **non-negotiable** any time /debug investigation leads to editing files:
+
+1. **Isolated worktree / sandbox.** Before editing any file, create or enter a dedicated git worktree (or project-native sandbox) branched off \`origin/main\` so the working copy never overlaps with the main checkout. Prefer the \`create_worktree\` skill if available, or:
+   \`\`\`bash
+   git worktree add -b debug/<short-slug> ../<short-slug> origin/main
+   cd ../<short-slug>
+   \`\`\`
+   All subsequent edits, builds, and tests run inside that worktree. **Never edit files in the main checkout for a /debug fix.**
+2. **Commit and push are MANDATORY.** Before declaring the debug task complete you MUST:
+   - Verify the build is green and any new/affected tests pass.
+   - Stage **only** the files relevant to the fix (no \`git add -A\`).
+   - Commit with a message that explains the *why* of the fix.
+   - Push the branch to origin (\`git push -u origin <branch>\`).
+   - Report the commit SHA and pushed branch back to the user.
+3. **No silent pushes to main.** The user opens / fast-forwards a PR at their discretion. Only land on main when the user explicitly asks for it.
+4. **Cleanup.** When the worktree is no longer needed, prune it with \`git worktree remove\` and tell the user.
+
+If the user explicitly objects to the worktree workflow for a particular session, ask once and proceed only after confirmation.
+
 ## Instructions
 
 1. Review the user's issue description
 2. The last ${DEFAULT_DEBUG_LINES_READ} lines show the debug file format. Look for [ERROR] and [WARN] entries, stack traces, and failure patterns across the file
 3. Consider launching the ${CLAUDE_CODE_GUIDE_AGENT_TYPE} subagent to understand the relevant Claude Code features
 4. Explain what you found in plain language
-5. Suggest concrete fixes or next steps
+5. Suggest concrete fixes or next steps — and if a code change is required, follow the **MANDATORY Workflow Rules** above (worktree isolation, then commit + push).
 `
       return [{ type: 'text', text: prompt }]
     },
